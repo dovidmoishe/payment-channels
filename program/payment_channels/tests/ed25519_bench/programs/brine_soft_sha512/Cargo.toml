@@ -1,0 +1,13 @@
+[package]
+name = "bench_brine_soft_sha512"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pinocchio = { version = "=0.11.2", default-features = false }
+brine-ed25519 = "=1.0.0"
+sha2 = { version = "=0.10.9", default-features = false }

@@ -140,6 +140,25 @@ bench: generate-client
         BENCH=1 BENCH_DATE="$(date -u +%Y-%m-%d)" \
         cargo test-sbf {{v1_sbf_args}} --test instructions benchmark::scenarios:: -- --test-threads=1
 
+# Issue #85 research: build the standalone Ed25519 verifier programs and the
+# three payment_channels variants (precompile only, inline with sol_sha512,
+# inline with software SHA-512), then run the candidate benchmark, the
+# differential against the precompile, and the settle_inline end-to-end suite.
+# Runs in its own workspace because sol_sha512 needs LiteSVM 0.18.
+bench-ed25519:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bench_dir={{program_dir}}/tests/ed25519_bench
+    cargo build-sbf {{runtime_sbf_args}} --manifest-path "$bench_dir/programs/Cargo.toml" --sbf-out-dir target/deploy-ed25519-bench
+    for variant in baseline: inline:inline-ed25519 inline_soft:inline-ed25519-soft-sha512; do
+        name="${variant%%:*}"
+        features="${variant#*:}"
+        cargo build-sbf {{runtime_sbf_args}} --manifest-path {{program_dir}}/Cargo.toml \
+            ${features:+--features "$features"} --sbf-out-dir "target/deploy-inline-bench/$name"
+        cp "target/deploy-inline-bench/$name/payment_channels.so" "target/deploy-inline-bench/payment_channels_$name.so"
+    done
+    cargo test --manifest-path "$bench_dir/runner/Cargo.toml" -- --nocapture --test-threads=1
+
 # Focused event-engine end-to-end run (litesvm). Loads the compiled .so
 # and exercises the self-CPI Anchor-event wire format via the `open`
 # instruction plus the `emit_event` validation surface.

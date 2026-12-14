@@ -1,0 +1,3 @@
+# Test-only isolated SBF bench/runner workspaces; lockfiles are generated on
+# build and don't need to bloat the research diff.
+**/Cargo.lock
