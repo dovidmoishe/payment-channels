@@ -15,6 +15,14 @@ default = []
 # V2 lifecycle hooks. Channel-managed: Solex.toml [features.hooks] decides
 # which channels enable it; `solex build`/`solex test` pass --features.
 hooks = []
+# Prototype (Issue #85): opt-in `settle_inline` instruction verifying Ed25519
+# vouchers inside the program via `brine-ed25519` (`sol_sha512` + curve25519
+# syscalls). Leaves the default Ed25519 precompile path untouched.
+inline-ed25519 = ["dep:brine-ed25519"]
+# Fallback SHA-512 path for `settle_inline` using software `sha2::Sha512`
+# instead of the `sol_sha512` syscall (for comparing binary/CU impact or
+# testing on older runtimes without SIMD-0512).
+inline-ed25519-soft-sha512 = ["inline-ed25519", "dep:sha2"]
 # Retained for host integration harnesses that inspect the full core state.
 # On-chain consumers use payment-channel-kit instead. On SBF this program
 # still owns its allocator/panic handler; host library consumers link std because
@@ -44,6 +52,8 @@ codama                             = { version = "0.9.1", optional = true }
 const-crypto                       = "0.3"
 borsh                              = { version = "1", default-features = false, features = ["derive"] }
 thiserror                          = { version = "2", default-features = false }
+brine-ed25519                      = { version = "=1.0.0", optional = true }
+sha2                               = { version = "=0.10.9", default-features = false, optional = true }
 
 [dev-dependencies]
 # Agave 4 understands the SBPFv3 ELF layout emitted by platform-tools v1.58.

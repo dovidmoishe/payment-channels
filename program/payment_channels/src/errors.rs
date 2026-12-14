@@ -107,6 +107,9 @@ pub enum PaymentChannelsError {
     ClaimExceedsCap = 240,
     #[error("Missing Ed25519 precompile ix at current-2")]
     MissingSecondEd25519Verification = 241,
+    #[cfg(feature = "inline-ed25519")]
+    #[error("Inline Ed25519 signature verification failed")]
+    InvalidVoucherSignature = 242,
 
     // distribution validation
     #[error("num_recipients outside [0, 32]")]

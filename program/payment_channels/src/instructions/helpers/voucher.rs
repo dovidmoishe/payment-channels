@@ -47,6 +47,69 @@ pub fn verify_voucher(
     validate_v1_voucher(channel_address, channel, signer, voucher, now_unix)
 }
 
+/// Verify an inline-signed v1 voucher directly against
+/// [`Channel::authorized_signer`] without reading the Instructions sysvar.
+///
+/// Policy checks run before cryptographic verification, so an expired,
+/// replayed or out-of-range voucher fails before paying for curve verification
+/// (about 3.6k CU with `sol_sha512`; see `just bench-ed25519`). The rules are
+/// the exact [`validate_v1_voucher`] ones. Its signer check always passes here,
+/// because the signature is verified against `authorized_signer` itself.
+#[cfg(feature = "inline-ed25519")]
+pub fn verify_inline_voucher(
+    channel_address: &Address,
+    channel: &Channel,
+    voucher: &VoucherArgs,
+    signature: &[u8; 64],
+    now_unix: i64,
+) -> Result<u64, ProgramError> {
+    if voucher.magic != VOUCHER_MAGIC {
+        return Err(PaymentChannelsError::VoucherBadMagic.into());
+    }
+    let new_watermark = validate_v1_voucher(
+        channel_address,
+        channel,
+        channel.authorized_signer.as_array(),
+        voucher,
+        now_unix,
+    )?;
+    verify_ed25519_strict(&channel.authorized_signer, signature, voucher.as_bytes())?;
+    Ok(new_watermark)
+}
+
+#[cfg(all(
+    feature = "inline-ed25519",
+    not(feature = "inline-ed25519-soft-sha512")
+))]
+fn verify_ed25519_strict(
+    pubkey: &Address,
+    signature: &[u8; 64],
+    message: &[u8],
+) -> Result<(), ProgramError> {
+    let addr = brine_ed25519::Address::new_from_array(*pubkey.as_array());
+    brine_ed25519::verify_strict(&addr, signature, &[message])
+        .map_err(|_| PaymentChannelsError::InvalidVoucherSignature.into())
+}
+
+#[cfg(feature = "inline-ed25519-soft-sha512")]
+fn verify_ed25519_strict(
+    pubkey: &Address,
+    signature: &[u8; 64],
+    message: &[u8],
+) -> Result<(), ProgramError> {
+    use sha2::{Digest, Sha512};
+
+    let mut hasher = Sha512::new();
+    hasher.update(&signature[..32]);
+    hasher.update(pubkey.as_array());
+    hasher.update(message);
+    let challenge: [u8; 64] = hasher.finalize().into();
+
+    let addr = brine_ed25519::Address::new_from_array(*pubkey.as_array());
+    brine_ed25519::verify_prehashed_strict(&addr, signature, &challenge)
+        .map_err(|_| PaymentChannelsError::InvalidVoucherSignature.into())
+}
+
 /// Verify the metered cap/claim pair against the channel. Returns the new
 /// watermark (the claim) on success.
 ///

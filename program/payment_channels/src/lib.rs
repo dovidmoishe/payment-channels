@@ -89,6 +89,10 @@ fn process_instruction(
         PaymentChannelsInstruction::WithdrawPayer => withdraw_payer::process(program_id, accounts),
         PaymentChannelsInstruction::Reclaim => reclaim::process(program_id, accounts),
         PaymentChannelsInstruction::SettleMetered => settle_metered::process(program_id, accounts),
+        #[cfg(feature = "inline-ed25519")]
+        PaymentChannelsInstruction::SettleInline(args) => {
+            settle_inline::process(program_id, accounts, args)
+        }
         PaymentChannelsInstruction::EmitEvent => emit_event::process(program_id, accounts),
     }
 }

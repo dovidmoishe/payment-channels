@@ -7,6 +7,8 @@ pub mod request_close;
 pub mod seal;
 pub mod settle;
 pub mod settle_and_seal;
+#[cfg(feature = "inline-ed25519")]
+pub mod settle_inline;
 pub mod settle_metered;
 pub mod top_up;
 pub mod withdraw_payer;
@@ -393,6 +395,17 @@ pub enum PaymentChannelsInstruction<'a> {
     )]
     SettleMetered = 14,
 
+    /// Prototype (Issue #85): permissionless crank advancing
+    /// [`settled`](crate::Channel::settled) by verifying the Ed25519 voucher
+    /// signature inline against [`Channel::authorized_signer`] (no Ed25519
+    /// precompile ix and no Instructions sysvar). `OPEN → OPEN`.
+    #[cfg(feature = "inline-ed25519")]
+    #[cfg_attr(feature = "idl", codama(account(name = "channel", writable)))]
+    SettleInline(
+        #[cfg_attr(feature = "idl", codama(name = "settle_inline_args"))]
+        &'a settle_inline::SettleInlineArgs,
+    ) = 15,
+
     /// Self-CPI target for the event pipeline; not part of the public
     /// instruction set. `228 = EVENT_IX_TAG_LE[0]`: self-CPI event data
     /// starts with this byte, so byte-0 dispatch routes straight to
@@ -491,6 +504,8 @@ impl<'a> PaymentChannelsInstruction<'a> {
             Self::WithdrawPayer => "withdraw_payer",
             Self::Reclaim => "reclaim",
             Self::SettleMetered => "settle_metered",
+            #[cfg(feature = "inline-ed25519")]
+            Self::SettleInline(_) => "settle_inline",
             Self::EmitEvent => "emit_event",
             #[cfg(feature = "hooks")]
             Self::OpenWithHooks(_) => "open_with_hooks",
@@ -523,6 +538,10 @@ impl<'a> PaymentChannelsInstruction<'a> {
             withdraw_payer::DISCRIMINATOR => Ok(Self::WithdrawPayer),
             reclaim::DISCRIMINATOR => Ok(Self::Reclaim),
             settle_metered::DISCRIMINATOR => Ok(Self::SettleMetered),
+            #[cfg(feature = "inline-ed25519")]
+            settle_inline::DISCRIMINATOR => Ok(Self::SettleInline(
+                settle_inline::SettleInlineArgs::load(rest)?,
+            )),
             emit_event::DISCRIMINATOR => Ok(Self::EmitEvent),
             #[cfg(feature = "hooks")]
             open::WITH_HOOKS_DISCRIMINATOR => {
@@ -603,6 +622,14 @@ mod tests {
             tag(&PaymentChannelsInstruction::SettleMetered),
             settle_metered::DISCRIMINATOR,
         );
+        #[cfg(feature = "inline-ed25519")]
+        {
+            let si: settle_inline::SettleInlineArgs = unsafe { core::mem::zeroed() };
+            assert_eq!(
+                tag(&PaymentChannelsInstruction::SettleInline(&si)),
+                settle_inline::DISCRIMINATOR,
+            );
+        }
         assert_eq!(
             tag(&PaymentChannelsInstruction::EmitEvent),
             emit_event::DISCRIMINATOR,
