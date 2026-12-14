@@ -75,6 +75,8 @@ ctor                       = "0.2"
 solana-address-lookup-table-interface = { version = "^3", features = ["bincode"] }
 solana-compute-budget                 = { version = "^3", features = ["agave-unstable-api"] }
 solana-compute-budget-interface       = "^3"
+ed25519-dalek                         = "2"
+proptest                              = "1"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

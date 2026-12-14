@@ -13,6 +13,7 @@
       "!**/target/**",
       "!**/node_modules/**",
       "!program/payment_channels/idl/**",
+      "!program/payment_channels/tests/ed25519_differential/vectors/**",
       "!keys/**",
       "!pnpm-lock.yaml",
       "!web/**"
